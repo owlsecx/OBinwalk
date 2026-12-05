@@ -1,0 +1,35 @@
+from __future__ import annotations
+
+from typing import List, Tuple
+
+PACKER_SIGNATURES: List[Tuple[bytes, str]] = [
+    (b"UPX0",               "UPX Packer (section name)"),
+    (b"UPX!",               "UPX Packer (magic)"),
+    (b"MPRESS1",            "MPRESS Packer"),
+    (b"MPRESS2",            "MPRESS Packer"),
+    (b".aspack",            "ASPack Packer"),
+    (b"ASPack",             "ASPack Packer"),
+    (b"PECompact",          "PECompact Packer"),
+    (b"NsPacK",             "NsPack Packer"),
+    (b"Petite",             "Petite Packer"),
+    (b".Themida",           "Themida Protector"),
+    (b"Themida",            "Themida Protector"),
+    (b".vmp",               "VMProtect Packer"),
+    (b"VMProtect",          "VMProtect"),
+    (b"Enigma",             "Enigma Protector"),
+    (b"obsidium",           "Obsidium Packer"),
+    (b"ExeStealth",         "ExeStealth Packer"),
+    (b"EncryptPE",          "EncryptPE Packer"),
+    (b"PESpin",             "PESpin Packer"),
+    (b"tElock",             "tElock Packer"),
+    (b"Armadillo",          "Armadillo Protector"),
+    (b"FSG!",               "FSG Packer"),
+    (b"RCryptor",           "RCryptor Packer"),
+    (b"nPack",              "nPack Packer"),
+    (b"yoda's",             "Yoda's Protector"),
+    (b"WWPack32",           "WWPack32 Packer"),
+    (b".MPRESS",            "MPRESS Packer"),
+    (b"ACProtect",          "ACProtect"),
+    (b"EXECryptor",         "EXECryptor"),
+    (b"SVKP",               "SVKP Protector"),
+]

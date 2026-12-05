@@ -1,59 +1,175 @@
-# 🦉 OBinwalk
+<h1 align="center">🦉 OBinwalk</h1>
+
+<p align="center"><b>Binary Forensic Analyzer</b><br/>
+magic signatures · entropy · PE/ELF/Mach-O · strings &amp; IOC · YARA-like rules · carving</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0c10?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Category-OForensics-blue?style=flat-square"/>
-  <img src="https://img.shields.io/badge/License-Proprietary-orange?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Part%20of-OwlSec%20Toolkit-7b5ea7?style=flat-square"/>
-  <img src="https://img.shields.io/badge/Version-2.1.0-cyan?style=flat-square"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python%203-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
-> **OBinwalk** — Binary Forensic Analyzer
+<p align="center">
+  <a href="https://github.com/owlsecx/OBinwalk/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://owlsec.org"><b>owlsec.org</b></a>
+</p>
 
 ---
 
-> ⚠️ **AUTHORISED USE ONLY** — Use only on systems you own or have explicit written permission to test. Unauthorised use is illegal.
+> ⚠️ **AUTHORISED USE ONLY** — Analyse only files you are authorised to inspect. Unauthorised use is illegal.
 
 ---
 
 ## 📌 Overview
 
-OBinwalk is a binary forensic analyzer for firmware and unknown files, combining magic-signature scanning, entropy analysis and hand-written PE/ELF/Mach-O parsing. It extracts strings and IOCs, detects polyglots and packers, applies YARA-like rules and can carve embedded objects out of a binary. Results can be streamed to JSON or written to an output directory for further analysis.
+> 🔓 **OBinwalk is fully open source.** The complete source code is published in this
+> repository under the GNU GPL-3.0. Nothing is hidden: read it, build it, audit it.
+
+OBinwalk inspects a binary and scores how suspicious it is. It identifies the
+file from an extended magic-signature set, measures entropy, parses PE / ELF /
+Mach-O headers (sections, imports, arch), pulls strings and IOCs, runs YARA-like
+rules, spots packers and anti-analysis tricks, carves embedded objects, and
+combines it all into a heuristic threat score.
+
+---
+
+## 💭 Why I built this
+
+When a sample lands on my desk I want one pass that answers the obvious
+questions: what is it really, is it packed (entropy + packer signatures), does
+it import the usual injection/anti-debug APIs, are there embedded files hiding
+inside it, and does anything match a known-bad pattern. Running binwalk, a PE
+parser, a strings/IOC grep and a YARA scan separately is slow and the results
+don't add up to a verdict. I wanted a single analyzer that does all of it from
+the file alone and gives a threat score I can triage on — with a CLI exit code
+I can wire into a pipeline. That is OBinwalk.
 
 ---
 
 ## ✨ Features
 
-- Magic-signature scanning with entropy analysis
-- Hand-written PE/ELF/Mach-O parsing with import/export tables
-- Embedded-object carving from a file to an output directory
-- String extraction, IOC detection and polyglot identification
-- YARA-like rule matching, packer identification and anti-analysis detection
-- JSON report output (file or stdout) and batch directory scanning
+- **Magic signatures** (extended) and **entropy** with a packed verdict
+- **PE / ELF / Mach-O** parsers — headers, sections, imports, arch table
+- **Strings + IOC** extraction, **polyglot** detection
+- **YARA-like rules**, **packer** identification, **anti-analysis** detection
+- **Suspicious-import** indicators and a **heuristic threat score**
+- **Embedded-binary carving** (extract objects hidden inside a file)
+- Interactive menu + CLI: `--scan`, `--batch`, `--entropy`, `--carve`,
+  `--json` / `--json-stdout`
+- Exit codes `0..4` (CLEAN→CRITICAL) for `--scan` — CI-friendly
 
 ---
 
 ## ⚙️ Requirements
 
 - **Linux**
-- **No Python installation needed** — runs as a standalone executable
+- Python 3.8+ (standard library only)
+
+---
+
+## 📥 Install / Download
+
+**Prebuilt Linux x86-64 binary** — download `OBinwalk` from the
+[v1.0 release](https://github.com/owlsecx/OBinwalk/releases/tag/v1.0):
+
+```bash
+chmod +x OBinwalk
+./OBinwalk
+```
+
+**From source:**
+
+```bash
+git clone https://github.com/owlsecx/OBinwalk.git
+cd OBinwalk
+python3 -m obinwalk --help
+```
 
 ---
 
 ## 🚀 Usage
 
 ```bash
-./OBinwalk --scan firmware.bin
-./OBinwalk --carve firmware.bin -o ./carved/
-./OBinwalk --batch ./images/ --json
-./OBinwalk --help
+OBinwalk                                   # interactive menu
+OBinwalk --scan malware.exe                # scan a single file
+OBinwalk --scan sample.bin --json-stdout | jq .threat_score
+OBinwalk --batch /samples/                 # batch scan a folder
+OBinwalk --entropy firmware.bin            # quick entropy only
+OBinwalk --carve firmware.bin -o carved/   # extract embedded objects
 ```
+
+Run `python3 -m obinwalk` with no arguments for the interactive menu where available. `--help` lists every option.
+
+---
+
+## 🗂️ Project layout
+
+```
+LICENSE
+README.md
+pyproject.toml
+.gitignore
+obinwalk/
+obinwalk/__init__.py
+obinwalk/__main__.py
+obinwalk/anti_analysis.py
+obinwalk/arch_table.py
+obinwalk/argument_parser.py
+obinwalk/banner.py
+obinwalk/byte_freq.py
+obinwalk/carve.py
+obinwalk/cli.py
+obinwalk/configuration.py
+obinwalk/elf.py
+obinwalk/embedded.py
+obinwalk/entry.py
+obinwalk/forensic_engine.py
+obinwalk/help.py
+obinwalk/helpers.py
+obinwalk/ioc_helper.py
+obinwalk/live_log_callback.py
+obinwalk/macho.py
+obinwalk/magic.py
+obinwalk/main_menu.py
+obinwalk/modules.py
+obinwalk/packers.py
+obinwalk/pe.py
+obinwalk/render.py
+obinwalk/save_helpers.py
+obinwalk/suspicious_imports.py
+obinwalk/terminal_colors.py
+obinwalk/threat_score.py
+obinwalk/yara_like_rules.py
+```
+
+---
+
+## 🔍 Transparency
+
+OBinwalk is fully open source: the complete code is in this repository, so you can read
+exactly what it does. **No telemetry, no analytics, no licence check-in.** Verify it
+yourself — read the source.
+
+Release signing, GPL compliance and vulnerability reporting:
+[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+
+---
+
+## 🤝 Feedback
+
+Found a bug or have an idea? Open an
+[issue](https://github.com/owlsecx/OBinwalk/issues). Pull requests are welcome.
 
 ---
 
 ## 📦 Part of OwlSec Toolkit
 
-This tool is part of the **OwlSec** suite — a collection of 275+ security and privacy tools.
+OBinwalk is part of the **OwlSec Toolkit**: 275+ original security and privacy tools,
+shipped in [Owl OS](https://github.com/owlsecx/owl-os).
 
 🔗 [owlsec.org](https://owlsec.org)
 
@@ -61,31 +177,6 @@ This tool is part of the **OwlSec** suite — a collection of 275+ security and 
 
 ## ©️ License
 
-Proprietary — © 2026 Owlsec LLC. All rights reserved.
+© 2026 Khaled.s.Haddad / Owlsec LLC
 
-*Tools are distributed as pre-built executables. Source code is proprietary.*
-
----
-
-## 🔍 Verification & Transparency
-
-This tool is closed-source. These files let you see exactly what is inside it,
-without the source:
-
-- [`SBOM.cdx.json`](SBOM.cdx.json) — CycloneDX inventory: SHA-256 of this
-  binary, bundled CPython version, and every bundled library with its exact
-  version and license. Feed it to Grype, Trivy or Dependency-Track to audit
-  our dependencies for CVEs yourself.
-- [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md) — the full license text
-  of every third-party component, extracted from this binary.
-
-**No telemetry, no analytics, no licence check-in.** This tool does not phone
-home. Verify that claim yourself:
-
-```bash
-sudo strace -f -e trace=network ./OBinwalk --help   # watch every network call
-firejail --net=none ./OBinwalk --help               # deny the network entirely
-```
-
-Release signing, GPL compliance and vulnerability reporting:
-[**TRUST.md**](https://github.com/owlsecx/owl-os/blob/main/TRUST.md)
+Released under the [GNU General Public License v3.0](LICENSE).
