@@ -15,7 +15,7 @@ def show_help():
         pad = 66 - len(indent) - len(raw)
         print(color("║", C.CYAN) + indent + text + " " * max(pad, 0) + color("║", C.CYAN))
 
-    _hrow("  OBinwalk v2.1.0 — Help & Usage")
+    _hrow("  OBinwalk v1.0 — Help & Usage")
     _hsep()
 
     sections = [
@@ -37,7 +37,7 @@ def show_help():
             "[E]  Export            — JSON / CSV / Markdown",
             "[S]  Settings          — configure engine & output",
         ]),
-        ("NEW IN v2.1", [
+        ("HIGHLIGHTS", [
             "Correct PE optional-header + section parsing (entry/base/flags)",
             "Carve-extract: dump embedded ELF/PE/ZIP/PDF/… to disk",
             "Hex dump viewer at arbitrary file offset",
