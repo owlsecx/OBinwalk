@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .save_helpers import _save_batch_html
+from .save_helpers import _save_html
 from . import configuration
 
 import hashlib
@@ -49,6 +51,8 @@ def module_scan_file():
     if configuration._CFG.save_json:
         p = _save_json(report, configuration._CFG.output_dir)
         ok(f"JSON saved: {p}")
+    if configuration._CFG.save_html:
+        ok(f"HTML saved: {_save_html(report, configuration._CFG.output_dir)}")
 
     embeds = report.get("embedded_objects") or []
     if embeds and _prompt_bool(f"Carve-extract {len(embeds)} embedded object(s)?", False):
@@ -121,6 +125,8 @@ def module_batch():
         _LAST_REPORT = {"batch": results}
         cp = _save_batch_csv(results, configuration._CFG.output_dir)
         ok(f"Batch CSV: {cp}")
+        if configuration._CFG.save_html:
+            ok(f"Batch HTML: {_save_batch_html(results, folder, configuration._CFG.output_dir)}")
         if configuration._CFG.save_json:
             for r in results:
                 _save_json(r, configuration._CFG.output_dir)
@@ -383,15 +389,8 @@ def module_carve_extract():
     size = os.path.getsize(path)
     if size == 0:
         err("Empty file."); return
-    if size > 64 * 1024 * 1024:
-        if not _prompt_bool("File > 64 MB — scan first 64 MB only?", True):
-            return
-
     nfo("Scanning for embedded signatures…")
-    read_sz = min(size, 64 * 1024 * 1024)
-    with open(path, "rb") as f:
-        data = f.read(read_sz)
-    embeds = carve_embeds(data, configuration._CFG.max_carve_embeds)
+    embeds = carve_embeds(path, configuration._CFG.max_carve_embeds)
     if not embeds:
         warn("No embedded objects found beyond the primary header.")
         return
@@ -493,6 +492,7 @@ def module_export():
     else:
         p = _save_json(_LAST_REPORT, configuration._CFG.output_dir)
         ok(f"JSON: {p}")
+        ok(f"HTML: {_save_html(_LAST_REPORT, configuration._CFG.output_dir)}")
         if _prompt_bool("Also save Markdown report?", True):
             mp = _save_markdown(_LAST_REPORT, configuration._CFG.output_dir)
             ok(f"Markdown: {mp}")
@@ -527,6 +527,7 @@ def module_settings():
     section("Output")
     row("Output dir",          cfg.output_dir)
     row("Auto-save JSON",      cfg.save_json)
+    row("Auto-save HTML",      cfg.save_html)
     row("Save log file",       cfg.save_log)
     row("Strings preview",     cfg.show_strings_preview)
     row("IOC preview",         cfg.show_ioc_preview)
@@ -554,6 +555,7 @@ def module_settings():
     cfg.threat_score_threshold = _prompt_int("Threat score threshold", cfg.threat_score_threshold, 0, 200)
     cfg.output_dir           = _prompt("Output directory",           cfg.output_dir)
     cfg.save_json            = _prompt_bool("Auto-save JSON?",       cfg.save_json)
+    cfg.save_html            = _prompt_bool("Auto-save HTML?",       cfg.save_html)
     cfg.save_log             = _prompt_bool("Save log file?",        cfg.save_log)
     cfg.show_strings_preview = _prompt_int("Strings preview lines",  cfg.show_strings_preview, 1, 500)
     cfg.show_ioc_preview     = _prompt_int("IOC preview lines",      cfg.show_ioc_preview,     1, 500)

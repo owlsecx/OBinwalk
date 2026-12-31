@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import shutil
 
-from . import __author__, __version__, __website__
+from .identity import __author__, __version__, __website__
 from .terminal_colors import C, color
 
 _BANNER_ART = r"""

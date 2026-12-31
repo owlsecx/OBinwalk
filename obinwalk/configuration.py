@@ -18,11 +18,12 @@ class OBinwalkConfig:
     max_hits_per_sig:     int   = 20
     max_carve_embeds:     int   = 50
     max_batch_files:      int   = 500
-    max_carve_bytes:      int   = 8 * 1024 * 1024   # per extracted embed
+    max_carve_bytes:      int   = 256 * 1024 * 1024 # per extracted embed
     header_read_size:     int   = 2 * 1024 * 1024   # 2 MB for PE/ELF header
     # Output
     output_dir:           str   = "obinwalk_results"
     save_json:            bool  = True
+    save_html:            bool  = True
     save_log:             bool  = True
     show_strings_preview: int   = 30
     show_ioc_preview:     int   = 20

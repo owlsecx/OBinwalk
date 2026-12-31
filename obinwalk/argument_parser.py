@@ -1,11 +1,9 @@
 from __future__ import annotations
 
 import argparse
-import sys
 
-from . import __version__, __website__
+from .identity import __version__, __website__
 from .configuration import OBinwalkConfig
-from .terminal_colors import C, color
 
 def build_argparser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
@@ -14,17 +12,17 @@ def build_argparser() -> argparse.ArgumentParser:
         formatter_class = argparse.RawDescriptionHelpFormatter,
         epilog = """
 Examples:
-  obinwalk.py                          # Interactive menu
-  obinwalk.py --scan malware.exe       # Scan single file
-  obinwalk.py --scan sample.bin --json # Scan + save JSON
-  obinwalk.py --scan sample.bin --json-stdout | jq .threat_score
-  obinwalk.py --batch /samples/        # Batch scan folder
-  obinwalk.py --entropy firmware.bin   # Quick entropy only
-  obinwalk.py --carve firmware.bin -o carved/  # Extract embeds
-  obinwalk.py --scan sample.bin --no-color --quiet  # CI/CD mode
+  OBinwalk                          # Interactive menu
+  OBinwalk --scan malware.exe       # Scan single file
+  OBinwalk --scan sample.bin --json # Scan + save JSON
+  OBinwalk --scan sample.bin --json-stdout | jq .threat_score
+  OBinwalk --batch /samples/        # Batch scan folder
+  OBinwalk --entropy firmware.bin   # Quick entropy only
+  OBinwalk --carve firmware.bin -o carved/  # Extract embeds
+  OBinwalk --scan sample.bin --no-color --quiet  # CI/CD mode
 
 Exit codes (--scan):
-  0 = CLEAN  1 = LOW  2 = MEDIUM  3 = HIGH  4 = CRITICAL
+  0 = CLEAN  1 = LOW  2 = MEDIUM  3 = HIGH  4 = CRITICAL  5 = error
 """)
     p.add_argument("--scan",       metavar="FILE",    help="Scan a single file")
     p.add_argument("--batch",      metavar="DIR",     help="Batch scan a directory")
@@ -40,7 +38,3 @@ Exit codes (--scan):
     p.add_argument("--version",    action="version",  version=f"OBinwalk v{__version__}")
     return p
 
-
-def _sigint_handler(sig, frame):
-    print(color("\n\n  [!] Interrupted — owlsec.org  🦉\n", C.YELLOW))
-    sys.exit(0)

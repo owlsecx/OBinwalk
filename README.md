@@ -4,17 +4,17 @@
 magic signatures · entropy · PE/ELF/Mach-O · strings &amp; IOC · YARA-like rules · carving</p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000" alt="Platform Linux"/>
-  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000" alt="Category OForensics"/>
-  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000" alt="License GPL-3.0-only"/>
-  <img src="https://img.shields.io/badge/Python%203-0a0a0a?style=flat-square&labelColor=b30000" alt="Python 3"/>
-  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000" alt="Deps stdlib only"/>
-  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000" alt="OwlSec Toolkit"/>
-  <img src="https://img.shields.io/badge/Version-1.0-0a0a0a?style=flat-square&labelColor=b30000" alt="Version 1.0"/>
+  <img src="https://img.shields.io/badge/Platform-Linux-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Category-OForensics-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/License-GPL--3.0--only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Python%203-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Deps-stdlib%20only-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/OwlSec-Toolkit-0a0a0a?style=flat-square&labelColor=b30000"/>
+  <img src="https://img.shields.io/badge/Version-2.0.0-0a0a0a?style=flat-square&labelColor=b30000"/>
 </p>
 
 <p align="center">
-  <a href="https://github.com/owlsecx/OBinwalk/releases/tag/v1.0"><b>⬇️ Download v1.0</b></a> ·
+  <a href="https://github.com/owlsecx/OBinwalk/releases/tag/v2.0.0"><b>⬇️ Download v2.0.0</b></a> ·
   <a href="https://owlsec.org"><b>owlsec.org</b></a>
 </p>
 
@@ -54,10 +54,12 @@ I can wire into a pipeline. That is OBinwalk.
 
 - **Magic signatures** (extended) and **entropy** with a packed verdict
 - **PE / ELF / Mach-O** parsers — headers, sections, imports, arch table
-- **Strings + IOC** extraction, **polyglot** detection
+- **Strings + IOC** extraction, detection of a **second file behind the end**
 - **YARA-like rules**, **packer** identification, **anti-analysis** detection
 - **Suspicious-import** indicators and a **heuristic threat score**
-- **Embedded-binary carving** (extract objects hidden inside a file)
+- **Embedded-binary carving** — the structure of each format is followed to its exact
+  end, so an extracted object equals the original
+- **Reports** — HTML, JSON, CSV and Markdown
 - Interactive menu + CLI: `--scan`, `--batch`, `--entropy`, `--carve`,
   `--json` / `--json-stdout`
 - Exit codes `0..4` (CLEAN→CRITICAL) for `--scan` — CI-friendly
@@ -74,7 +76,7 @@ I can wire into a pipeline. That is OBinwalk.
 ## 📥 Install / Download
 
 **Prebuilt Linux x86-64 binary** — download `OBinwalk` from the
-[v1.0 release](https://github.com/owlsecx/OBinwalk/releases/tag/v1.0):
+[v2.0.0 release](https://github.com/owlsecx/OBinwalk/releases/tag/v2.0.0):
 
 ```bash
 chmod +x OBinwalk
@@ -102,6 +104,8 @@ OBinwalk --entropy firmware.bin            # quick entropy only
 OBinwalk --carve firmware.bin -o carved/   # extract embedded objects
 ```
 
+Exit codes of `--scan`: `0` clean, `1` low, `2` medium, `3` high, `4` critical, `5` error.
+
 Run `python3 -m obinwalk` with no arguments for the interactive menu where available. `--help` lists every option.
 
 ---
@@ -127,9 +131,14 @@ obinwalk/configuration.py
 obinwalk/elf.py
 obinwalk/embedded.py
 obinwalk/entry.py
+obinwalk/extent.py
 obinwalk/forensic_engine.py
 obinwalk/help.py
 obinwalk/helpers.py
+obinwalk/html_report.py
+obinwalk/htmlkit.py
+obinwalk/identity.py
+obinwalk/interrupt.py
 obinwalk/ioc_helper.py
 obinwalk/live_log_callback.py
 obinwalk/macho.py

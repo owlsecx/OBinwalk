@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import hashlib
 import re
 
 _RE_URL      = re.compile(r"\bhttps?://[^\s\"\'<>\x00-\x1f]{6,300}\b", re.I)
@@ -73,3 +74,16 @@ def _looks_like_domain(s: str) -> bool:
 
 def _is_bogon_ip(ip: str) -> bool:
     return bool(_BOGON_IP.match(ip))
+
+
+def real_btc_address(address: str) -> bool:
+    """Old style addresses carry a checksum; random text does not pass it."""
+    if address.startswith("bc1"):
+        return bool(re.fullmatch(r"bc1[ac-hj-np-z02-9]{11,71}", address))
+    number = 0
+    for ch in address:
+        number = number * 58 + "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz".index(ch)
+    if number >> 200:
+        return False
+    raw = number.to_bytes(25, "big")
+    return hashlib.sha256(hashlib.sha256(raw[:21]).digest()).digest()[:4] == raw[21:]

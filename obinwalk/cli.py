@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .save_helpers import _save_batch_html
+from .save_helpers import _save_html
 import argparse
 import json
 import os
@@ -26,8 +28,12 @@ def cli_main(args: argparse.Namespace):
 
     if args.no_color:
         set_no_color(True)
-    if args.config and os.path.isfile(args.config):
-        configuration._CFG = OBinwalkConfig.load(args.config)
+    if args.config:
+        try:
+            configuration._CFG = OBinwalkConfig.load(args.config)
+        except (OSError, ValueError, TypeError) as e:
+            print(color(f"[✘] Configuration not read: {e}", C.RED), file=sys.stderr)
+            sys.exit(5)
     if args.output:
         configuration._CFG.output_dir = args.output
     if args.verbose:
@@ -44,23 +50,24 @@ def cli_main(args: argparse.Namespace):
     if args.scan:
         if not os.path.isfile(args.scan):
             print(color(f"[✘] File not found: {args.scan}", C.RED), file=sys.stderr)
-            sys.exit(1)
-        if not args.quiet:
+            sys.exit(5)
+        if not configuration._CFG.quiet:
             banner()
         report = _run_scan(args.scan, verbose=args.verbose)
         if report is None:
-            sys.exit(2)
-        if not args.quiet:
+            sys.exit(5)
+        if not configuration._CFG.quiet:
             print_report(report, configuration._CFG)
         if args.json or configuration._CFG.save_json:
             p = _save_json(report, configuration._CFG.output_dir)
-            if not args.quiet:
-                ok(f"JSON: {p}")
+            ok(f"JSON: {p}")
+        if configuration._CFG.save_html:
+            ok(f"HTML: {_save_html(report, configuration._CFG.output_dir)}")
         if args.json_stdout:
             print(json.dumps(report, indent=2, ensure_ascii=False))
         ts  = report.get("threat_score", {})
         lvl = ts.get("level","CLEAN")
-        if not args.quiet:
+        if not configuration._CFG.quiet:
             tslc = {"CRITICAL": C.RED+C.BOLD, "HIGH": C.RED,
                     "MEDIUM": C.ORANGE, "LOW": C.YELLOW, "CLEAN": C.GREEN,
                     }.get(lvl, C.WHITE)
@@ -72,7 +79,7 @@ def cli_main(args: argparse.Namespace):
     elif args.batch:
         if not os.path.isdir(args.batch):
             print(color(f"[✘] Directory not found: {args.batch}", C.RED), file=sys.stderr)
-            sys.exit(1)
+            sys.exit(5)
         if not args.quiet:
             banner()
         files = [str(p) for p in Path(args.batch).rglob("*") if p.is_file()]
@@ -85,19 +92,21 @@ def cli_main(args: argparse.Namespace):
             cp = _save_batch_csv(results, configuration._CFG.output_dir)
             if not args.quiet:
                 ok(f"Batch CSV: {cp}")
-        sys.exit(0)
+                if configuration._CFG.save_html:
+                    ok(f"Batch HTML: {_save_batch_html(results, args.batch, configuration._CFG.output_dir)}")
+            sys.exit(0)
+        print(color(f"[✘] No readable file in {args.batch}", C.RED), file=sys.stderr)
+        sys.exit(5)
 
     elif args.carve:
         if not os.path.isfile(args.carve):
             print(color(f"[✘] File not found: {args.carve}", C.RED), file=sys.stderr)
-            sys.exit(1)
-        size = os.path.getsize(args.carve)
-        read_sz = min(size, 64 * 1024 * 1024)
-        with open(args.carve, "rb") as f:
-            data = f.read(read_sz)
-        embeds = carve_embeds(data, configuration._CFG.max_carve_embeds)
+            sys.exit(5)
+        embeds = carve_embeds(args.carve, configuration._CFG.max_carve_embeds)
         if not embeds:
-            if not args.quiet:
+            if args.json_stdout:
+                print(json.dumps({"carved": [], "count": 0}, indent=2))
+            elif not args.quiet:
                 warn("No embedded objects found.")
             sys.exit(0)
         out_sub = os.path.join(configuration._CFG.output_dir, f"carved_{ts_compact()}")
@@ -111,7 +120,7 @@ def cli_main(args: argparse.Namespace):
     elif args.entropy:
         if not os.path.isfile(args.entropy):
             print(color(f"[✘] File not found: {args.entropy}", C.RED), file=sys.stderr)
-            sys.exit(1)
+            sys.exit(5)
         counter = SafeCounter()
         with open(args.entropy, "rb") as f:
             while True:

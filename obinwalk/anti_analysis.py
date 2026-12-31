@@ -24,3 +24,9 @@ ANTI_ANALYSIS_PATTERNS: List[Tuple[re.Pattern, str]] = [
     (re.compile(rb"ObRegisterCallbacks",       re.I),"Kernel: ObRegisterCallbacks"),
     (re.compile(rb"PsSetCreateProcessNotifyRoutine", re.I), "Kernel: Process notify routine"),
 ]
+
+# The C runtime and window code of ordinary programs use these: listed, not scored
+COMMON_IN_PROGRAMS = {
+    "Anti-Debug: IsDebuggerPresent", "Anti-Debug: OutputDebugString", "Anti-Debug: FindWindow (Sandbox/VM check)",
+    "Anti-Debug: Timing check (GetTickCount)", "Anti-Debug: Timing check (QPC)", "Anti-VM: CPUID hypervisor detection",
+}

@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+from .interrupt import single_interrupt
 import os
-import signal
 import sys
 import traceback
 
@@ -12,13 +12,13 @@ from . import terminal_colors as ui
 from .terminal_colors import C, _logger, _setup_file_logging, color, set_no_color
 from .configuration import OBinwalkConfig, _CONFIG_FILE
 from .helpers import ts_compact
-from .argument_parser import build_argparser, _sigint_handler
+from .argument_parser import build_argparser
 from .cli import cli_main
 from .main_menu import main_menu
 
 
 def main() -> None:
-    signal.signal(signal.SIGINT, _sigint_handler)
+    single_interrupt()
 
     # Load persisted config if present
     if os.path.isfile(_CONFIG_FILE):
@@ -48,7 +48,7 @@ def main() -> None:
                 _setup_file_logging(
                     os.path.join(configuration._CFG.output_dir, f"obinwalk_{ts_compact()}.log"))
             main_menu()
-    except KeyboardInterrupt:
+    except (KeyboardInterrupt, EOFError):
         print(color("\n\n  [✔] Terminated — owlsec.org  🦉\n", C.YELLOW))
     except SystemExit as e:
         sys.exit(e.code)

@@ -74,11 +74,9 @@ BUILTIN_YARA_RULES: List[YaraRule] = [
     ),
     YaraRule(
         name        = "Base64_Shellcode",
-        description = "Base64-encoded shellcode-like blob",
+        description = "Base64-encoded Windows program",
         strings     = [b"TVqQ",    # MZ in base64
-                       b"TVoA",
-                       b"AAAAAA",
-                       b"4444444"],
+                       b"TVoAAA"],
         condition   = "any",
         threat      = 20,
         tags        = ["obfuscation", "shellcode"],

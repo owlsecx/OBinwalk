@@ -139,8 +139,8 @@ def print_report(r: Dict, cfg: OBinwalkConfig):
     # ── Polyglot ────────────────────────────────────────────
     poly = r.get("polyglot", {})
     if poly.get("possible_polyglot"):
-        section("Polyglot / Embedded")
-        alert(f"Multi-format content detected: {list(poly['categories'].keys())}")
+        section("Another file behind the end")
+        alert(f"Behind the end of this file: {list(poly['categories'].keys())}")
         if poly.get("has_executable"):
             alert("Embedded executable content detected!")
 
@@ -187,7 +187,7 @@ def print_report(r: Dict, cfg: OBinwalkConfig):
             print("  " + color("│", C.YELLOW) + "  " +
                   color(e["type"][:28].ljust(30), C.WHITE) +
                   color(f"@ {e['offset']:<14}", C.DIM) +
-                  color(f"H={e['entropy']:.3f}", ec2))
+                  color(f"H={e['entropy']:.3f}", ec2) + color(f"  {e['size']} bytes, {e['state']}", C.DIM))
 
     # ── IOC summary ─────────────────────────────────────────
     iocs = r.get("iocs", {})

@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from .embedded import own_format
+from .embedded import embedded_programs
 import hashlib
 import os
 import re
@@ -8,19 +10,19 @@ import time
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 
-from . import __author__, __version__, __website__
-from .anti_analysis import ANTI_ANALYSIS_PATTERNS
+from .identity import __author__, __version__, __website__
+from .anti_analysis import ANTI_ANALYSIS_PATTERNS, COMMON_IN_PROGRAMS
 from .configuration import OBinwalkConfig
 from .elf import parse_elf
 from .embedded import carve_embeds
 from .helpers import _format_size, now_str
-from .ioc_helper import _RE_BTC_ADDR, _RE_CVE, _RE_DOMAIN, _RE_EMAIL, _RE_HASH_MD5, _RE_HASH_SHA1, _RE_HASH_SHA256, _RE_IP, _RE_MUTEX, _RE_ONION, _RE_REGISTRY, _RE_UNX_PATH, _RE_URL, _RE_WIN_PATH, _is_bogon_ip, _looks_like_domain
+from .ioc_helper import _RE_BTC_ADDR, _RE_CVE, _RE_DOMAIN, _RE_EMAIL, _RE_HASH_MD5, _RE_HASH_SHA1, _RE_HASH_SHA256, _RE_IP, _RE_MUTEX, _RE_ONION, _RE_REGISTRY, _RE_UNX_PATH, _RE_URL, _RE_WIN_PATH, _is_bogon_ip, _looks_like_domain, real_btc_address
 from .packers import PACKER_SIGNATURES
 from .macho import parse_macho
 from .magic import SIGNATURES, _MAX_SIG_LEN
 from .pe import parse_pe, pe_section_entropy
 from .byte_freq import SafeCounter, shannon_entropy_bytes
-from .suspicious_imports import SUSPICIOUS_IMPORTS
+from .suspicious_imports import SUSPICIOUS_IMPORTS, imported
 from .threat_score import ThreatScore
 from .yara_like_rules import BUILTIN_YARA_RULES
 
@@ -130,7 +132,7 @@ class ForensicEngine:
         # Import indicators
         if cfg.enable_import_scan:
             for imp_pat, imp_desc, imp_score in SUSPICIOUS_IMPORTS:
-                if imp_pat in header_bytes:
+                if imported(imp_pat, header_bytes, bool(pe_info)):
                     import_indicators.append({"import": imp_pat.decode("ascii", errors="replace"),
                                               "description": imp_desc,
                                               "threat_score": imp_score})
@@ -139,6 +141,8 @@ class ForensicEngine:
         # ── Streaming pass ───────────────────────────────────
         processed  = 0
         prev_tail  = b""
+        ioc_tail   = b""
+        self._ent_next = 0
         last_prog  = 0.0
         last_status= time.time()
 
@@ -171,7 +175,7 @@ class ForensicEngine:
                     cfg.min_string_len)
 
                 # IOC extraction
-                self._extract_iocs(chunk, iocs)
+                ioc_tail = self._extract_iocs(ioc_tail + chunk, iocs, len(chunk) == cfg.chunk_size)
 
                 # Packer scan streaming (limited to first 512 KB to avoid redundancy)
                 if processed < 524288:
@@ -212,13 +216,12 @@ class ForensicEngine:
 
         # ── Binary carving ───────────────────────────────────
         embeds: List[Dict] = []
-        if cfg.enable_carving and size <= 32 * 1024 * 1024:
-            with open(path, "rb") as f:
-                raw_full = f.read()
-            embeds = carve_embeds(raw_full, cfg.max_carve_embeds)
+        if cfg.enable_carving:
+            embeds = carve_embeds(path, cfg.max_carve_embeds)
             if embeds:
                 self.log(f"[CARVE] {len(embeds)} embedded object(s) detected", "alert")
-                threat.add("Embedded binaries", min(len(embeds) * 5, 20))
+            if embedded_programs(embeds):
+                threat.add("Embedded binaries", min(embedded_programs(embeds) * 5, 20))
 
         # ── Global entropy ───────────────────────────────────
         entropy    = counter.entropy()
@@ -227,17 +230,20 @@ class ForensicEngine:
                       "low"      if entropy > 4.0 else "very_low")
 
         self.log(f"[ENTROPY] Global H = {entropy:.4f}  → {ent_level.upper()}", "header")
-        if ent_level == "high":
+        own = own_format(path)
+        if own["packed"]:
+            self.log("The format is compressed by nature — entropy is not scored", "info")
+        elif ent_level == "high":
             threat.add("High entropy (encrypted/packed)", 20)
             self.log("High entropy — likely ENCRYPTED or PACKED!", "alert")
         elif ent_level == "moderate":
             threat.add("Moderate entropy", 8)
 
         # ── Polyglot detection ───────────────────────────────
-        poly = self._polyglot(sig_offsets)
+        poly = self._polyglot(embeds, own["size"])
         if poly["possible_polyglot"]:
-            threat.add("Polyglot/embedded content", 15)
-            self.log(f"Polyglot/embedded content — categories: "
+            threat.add("Another file behind the end", 15)
+            self.log(f"Another file stands behind the end of this one: "
                      f"{list(poly['categories'].keys())}", "alert")
 
         # ── PE section entropy ───────────────────────────────
@@ -252,7 +258,9 @@ class ForensicEngine:
         if packer_hits:
             threat.add("Packer detected", min(len(packer_hits) * 10, 30))
         if anti_analysis:
-            threat.add("Anti-analysis techniques", min(len(anti_analysis) * 8, 30))
+            scored = [a for a in anti_analysis if a not in COMMON_IN_PROGRAMS]
+            if scored and (pe_info or elf_info or macho_info):
+                threat.add("Anti-analysis techniques", min(len(scored) * 8, 30))
 
         # ── IOC scoring ──────────────────────────────────────
         if iocs["onion"]:
@@ -345,6 +353,8 @@ class ForensicEngine:
                 if pos == -1:
                     break
                 abs_off = base + pos
+                if abs_off and len(sig) < 4:
+                    break                         # two or three bytes count only as the start of the file
                 hits    = sig_offsets.setdefault(sig, [])
                 if abs_off not in hits and len(hits) < max_hits:
                     hits.append(abs_off)
@@ -355,28 +365,22 @@ class ForensicEngine:
     def _local_entropy(self, chunk: bytes, chunk_base: int,
                        buf: bytes, zones: List[Dict],
                        cfg: OBinwalkConfig) -> bytes:
-        buf = buf + chunk
-        cap = cfg.ent_window + cfg.ent_step + 8192
-        if len(buf) > cap:
-            buf = buf[-cap:]
-        if len(buf) < cfg.ent_window:
-            return buf
-
-        end_off   = chunk_base + len(chunk)
-        buf_start = end_off - len(buf)
-
-        for i in range(0, len(buf) - cfg.ent_window + 1, cfg.ent_step):
-            window = buf[i:i + cfg.ent_window]
-            ent    = shannon_entropy_bytes(window)
+        """Measure every window once; the bytes later windows need are kept."""
+        buf     = buf + chunk
+        end_off = chunk_base + len(chunk)
+        start   = end_off - len(buf)
+        while self._ent_next + cfg.ent_window <= end_off:
+            i   = self._ent_next - start
+            ent = shannon_entropy_bytes(buf[i:i + cfg.ent_window])
             if ent >= cfg.ent_threshold:
-                abs_off = buf_start + i
-                zones.append({"offset": abs_off,
+                zones.append({"offset": self._ent_next,
                                "entropy": round(ent, 5),
                                "size": cfg.ent_window})
                 if len(zones) > cfg.ent_max_zones * 2:
                     zones.sort(key=lambda z: z["entropy"], reverse=True)
                     del zones[cfg.ent_max_zones * 2:]
-        return buf
+            self._ent_next += cfg.ent_step
+        return buf[max(0, self._ent_next - start):]
 
     # ── Strings extraction ───────────────────────────────────
     def _extract_strings(self, chunk: bytes,
@@ -435,10 +439,14 @@ class ForensicEngine:
         return tail_ascii, tail_utf16
 
     # ── IOC extraction ───────────────────────────────────────
-    def _extract_iocs(self, chunk: bytes, iocs: Dict):
+    def _extract_iocs(self, chunk: bytes, iocs: Dict, more: bool) -> bytes:
+        """Read one block; the last word of it is kept for the next one, so nothing is split."""
+        keep = b""
+        if more:
+            cut = max(chunk.rfind(ch, len(chunk) - 1024) for ch in (b"\0", b"\n", b" "))
+            if cut > 0:
+                chunk, keep = chunk[:cut + 1], chunk[cut + 1:]
         text = chunk.decode("utf-8", errors="ignore")
-        if not text:
-            return
 
         for u in _RE_URL.findall(text):
             iocs["urls"].add(u)
@@ -463,7 +471,8 @@ class ForensicEngine:
         for cve in _RE_CVE.findall(text):
             iocs["cves"].add(cve)
         for btc in _RE_BTC_ADDR.findall(text):
-            iocs["btc"].add(btc)
+            if real_btc_address(btc):
+                iocs["btc"].add(btc)
         for onion in _RE_ONION.findall(text):
             iocs["onion"].add(onion)
         for h in _RE_HASH_MD5.findall(text):
@@ -478,17 +487,18 @@ class ForensicEngine:
             iocs["mutex"].add(m.group(0).decode("utf-8", errors="replace"))
         for r in _RE_REGISTRY.finditer(chunk):
             iocs["registry"].add(r.group(0).decode("utf-8", errors="replace"))
+        return keep
 
     # ── Polyglot heuristic ───────────────────────────────────
-    def _polyglot(self, sig_offsets: Dict) -> Dict:
+    def _polyglot(self, embeds: List[Dict], own_size: int) -> Dict:
+        """Complete files that stand behind the end of the file itself. Signatures
+        alone prove nothing: two letters like MZ occur in every large file."""
         cats: Dict[str, int] = {}
-        for sig, offs in sig_offsets.items():
-            cat = SIGNATURES.get(sig, ("", "UNK", 0))[1]
-            cats[cat] = cats.get(cat, 0) + len(offs)
-        exec_cats = {"EXEC", "SHELL", "SCRIPT"}
-        has_exec  = bool(exec_cats & set(cats.keys()))
+        for e in embeds:
+            if own_size and e["offset_int"] >= own_size and e["state"] == "complete":
+                cats[e["type"]] = cats.get(e["type"], 0) + 1
         return {
             "categories":      cats,
-            "possible_polyglot": len(cats) >= 2,
-            "has_executable":  has_exec,
+            "possible_polyglot": bool(cats),
+            "has_executable":  bool(embedded_programs([e for e in embeds if own_size and e["offset_int"] >= own_size])),
         }

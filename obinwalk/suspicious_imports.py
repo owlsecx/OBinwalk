@@ -35,3 +35,11 @@ SUSPICIOUS_IMPORTS: List[Tuple[bytes, str, int]] = [
     (b"ImpersonateLoggedOnUser", "Token Impersonation",        15),
     (b"LsaLogonUser",            "Auth Bypass Attempt",        15),
 ]
+
+
+def imported(name: bytes, data: bytes, windows: bool) -> bool:
+    """A Windows API name counts in a Windows program (it may end in A or W); a plain
+    word like "connect" only as a whole name, not inside a sentence."""
+    if name in (b"socket", b"connect"):
+        return b"\0" + name + b"\0" in data
+    return windows and any(name + end in data for end in (b"\0", b"A\0", b"W\0", b"Ex\0", b"ExA\0", b"ExW\0"))

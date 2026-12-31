@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from .html_report import batch_page, report_page
 import csv
 import json
 import os
@@ -55,4 +56,21 @@ def _save_batch_csv(results: List[Dict], out_dir: str) -> str:
                 "md5":          r.get("hashes",{}).get("md5",""),
                 "sha256":       r.get("hashes",{}).get("sha256",""),
             })
+    return path
+
+
+def _save_html(report: Dict, out_dir: str) -> str:
+    os.makedirs(out_dir, exist_ok=True)
+    safe = re.sub(r'[^\w\.\-]', '_', report["target"]["name"])[:50]
+    path = os.path.join(out_dir, f"obinwalk_{safe}_{ts_compact()}.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(report_page(report))
+    return path
+
+
+def _save_batch_html(results: List[Dict], folder: str, out_dir: str) -> str:
+    os.makedirs(out_dir, exist_ok=True)
+    path = os.path.join(out_dir, f"obinwalk_batch_{ts_compact()}.html")
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(batch_page(results, folder))
     return path
